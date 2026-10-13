@@ -1,4 +1,5 @@
-package middleware
+// Package logger 全局异步日志器：业务 goroutine 非阻塞投递，后台 goroutine 攒批写盘。
+package logger
 
 import (
 	"bufio"
@@ -6,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -16,6 +16,7 @@ import (
 type logEntry struct {
 	Time   time.Time
 	Level  string
+	Msg    string // 通用日志内容；HTTP 请求日志该字段为空
 	Status int
 	Method string
 	Path   string
@@ -29,10 +30,16 @@ type AsyncLogger struct {
 	out     *bufio.Writer // 缓冲写，攒批刷盘
 	useJSON bool          // 是否输出结构化 JSON
 
-	wg       sync.WaitGroup
-	once     sync.Once // 保证 Close 只执行一次
-	dropped  uint64    // channel 满被丢弃的日志数
-	writeErr uint64    // 写盘错误次数
+	wg   sync.WaitGroup
+	once sync.Once // 保证 Close 只执行一次
+}
+
+// std 全局单例，由 Init 赋值
+var std *AsyncLogger
+
+// Init 初始化全局日志器；由 initial.InitLogger 在启动时调用
+func Init(w io.Writer, size int, useJSON bool) {
+	std = NewAsyncLogger(w, size, useJSON)
 }
 
 // NewAsyncLogger 创建异步日志器并启动后台写 goroutine
@@ -51,13 +58,27 @@ func NewAsyncLogger(w io.Writer, size int, useJSON bool) *AsyncLogger {
 	return l
 }
 
-// write 非阻塞投递一条日志；channel 满时丢弃并计数，绝不阻塞业务
+// write 非阻塞投递一条日志；channel 满时丢弃，绝不阻塞业务
 func (l *AsyncLogger) write(e logEntry) {
 	select {
 	case l.ch <- e:
-	default:
-		atomic.AddUint64(&l.dropped, 1)
+	default: // channel 满时丢弃，绝不阻塞业务
 	}
+}
+
+// Infof 记一条 info 级通用日志
+func (l *AsyncLogger) Infof(format string, args ...any) {
+	l.write(logEntry{Time: time.Now(), Level: "info", Msg: fmt.Sprintf(format, args...)})
+}
+
+// Warnf 记一条 warn 级通用日志
+func (l *AsyncLogger) Warnf(format string, args ...any) {
+	l.write(logEntry{Time: time.Now(), Level: "warn", Msg: fmt.Sprintf(format, args...)})
+}
+
+// Errorf 记一条 error 级通用日志
+func (l *AsyncLogger) Errorf(format string, args ...any) {
+	l.write(logEntry{Time: time.Now(), Level: "error", Msg: fmt.Sprintf(format, args...)})
 }
 
 // run 后台消费者：写日志 + 定时刷盘
@@ -74,19 +95,35 @@ func (l *AsyncLogger) run() {
 			if !ok { // channel 已关闭且缓冲已读完，退出
 				return
 			}
-			if _, err := l.out.WriteString(l.format(en) + "\n"); err != nil {
-				atomic.AddUint64(&l.writeErr, 1)
-			}
+			// 写日志失败时忽略：日志系统自身出错无法再记录
+			_, _ = l.out.WriteString(l.format(en) + "\n")
 		case <-flushTicker.C:
-			if err := l.out.Flush(); err != nil {
-				atomic.AddUint64(&l.writeErr, 1)
-			}
+			_ = l.out.Flush()
 		}
 	}
 }
 
 // format 按配置格式化一条日志
 func (l *AsyncLogger) format(e logEntry) string {
+	// 通用日志（Msg 非空）与 HTTP 请求日志（Msg 为空）走不同格式
+	if e.Msg != "" {
+		if l.useJSON {
+			b, _ := json.Marshal(struct {
+				Time  string `json:"time"`
+				Level string `json:"level"`
+				Msg   string `json:"msg"`
+			}{
+				Time:  e.Time.Format(time.RFC3339),
+				Level: e.Level,
+				Msg:   e.Msg,
+			})
+			return string(b)
+		}
+		return fmt.Sprintf("%s [%s] %s",
+			e.Time.Format("2006-01-02 15:04:05"), e.Level, e.Msg)
+	}
+
+	// HTTP 请求日志
 	if l.useJSON {
 		// 用 struct 而非 map，保证 JSON 字段顺序稳定，利于日志系统索引
 		b, _ := json.Marshal(struct {
@@ -115,8 +152,8 @@ func (l *AsyncLogger) format(e logEntry) string {
 		e.Level, e.Method, e.Path, e.Status, e.Cost)
 }
 
-// Middleware 记录每个请求的 gin 日志中间件
-func (l *AsyncLogger) Logger() gin.HandlerFunc {
+// GinMiddleware 记录每个请求的 gin 日志中间件
+func (l *AsyncLogger) GinMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		start := time.Now()
 		c.Next()
@@ -142,16 +179,6 @@ func (l *AsyncLogger) Close() {
 	})
 }
 
-// Dropped 返回被丢弃的日志条数（channel 满时）
-func (l *AsyncLogger) Dropped() uint64 {
-	return atomic.LoadUint64(&l.dropped)
-}
-
-// WriteErrors 返回写盘错误次数
-func (l *AsyncLogger) WriteErrors() uint64 {
-	return atomic.LoadUint64(&l.writeErr)
-}
-
 // levelFromStatus 按 HTTP 状态码推断日志级别
 func levelFromStatus(status int) string {
 	switch {
@@ -163,3 +190,20 @@ func levelFromStatus(status int) string {
 		return "info"
 	}
 }
+
+// ---- 包级 API：转发到全局单例 std ----
+
+// Infof 记一条 info 级日志
+func Infof(format string, args ...any) { std.Infof(format, args...) }
+
+// Warnf 记一条 warn 级日志
+func Warnf(format string, args ...any) { std.Warnf(format, args...) }
+
+// Errorf 记一条 error 级日志
+func Errorf(format string, args ...any) { std.Errorf(format, args...) }
+
+// GinMiddleware 返回请求日志中间件，供 router 挂载
+func GinMiddleware() gin.HandlerFunc { return std.GinMiddleware() }
+
+// Close 关闭全局日志器并刷盘
+func Close() { std.Close() }

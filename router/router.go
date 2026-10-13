@@ -6,14 +6,14 @@ import (
 	ginSwagger "github.com/swaggo/gin-swagger"
 
 	"ginchat/api"
-	"ginchat/initial"
+	"ginchat/logger"
 	"ginchat/middleware"
 )
 
 func Router() *gin.Engine {
 	r := gin.New()
-	gin.SetMode(gin.DebugMode)
-	r.Use(initial.Logger.Logger()) // 使用自定义日志中间件
+	gin.SetMode(gin.ReleaseMode)
+	r.Use(logger.GinMiddleware()) // 使用自定义日志中间件
 	r.Use(gin.Recovery())
 	r.Use(middleware.CORS())
 

@@ -6,12 +6,14 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"ginchat/utils"
 
 	"github.com/gin-gonic/gin"
 )
+
+// maxUploadSize 单个图片最大 5MB
+const maxUploadSize = 5 << 20
 
 // allowedImageExt 允许上传的图片扩展名
 var allowedImageExt = map[string]bool{
@@ -40,14 +42,21 @@ var allowedImageMime = map[string]bool{
 // @Success      200 {object} utils.Response
 // @Router       /file/upload [post]
 func Upload(c *gin.Context) {
+	// 限制请求体大小（多留 1MB 给 multipart 表单头），超限直接读失败，防止大文件写满磁盘
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxUploadSize+1<<20)
 	file, err := c.FormFile("file")
 	if err != nil {
-		utils.Error(c, 400, "文件上传失败")
+		utils.Error(c, 400, "文件上传失败（图片不能超过 5MB）")
+		return
+	}
+	if file.Size > maxUploadSize {
+		utils.Error(c, 400, "图片不能超过 5MB")
 		return
 	}
 
 	// 扩展名校验：快速拒绝明显非图片的文件
-	if ext := strings.ToLower(filepath.Ext(file.Filename)); !allowedImageExt[ext] {
+	ext := strings.ToLower(filepath.Ext(file.Filename))
+	if !allowedImageExt[ext] {
 		utils.Error(c, 400, "仅支持 jpg/jpeg/png/gif/webp 格式的图片")
 		return
 	}
@@ -72,9 +81,8 @@ func Upload(c *gin.Context) {
 		return
 	}
 
-	// 唯一文件名，防止覆盖
-	ext := filepath.Ext(file.Filename)
-	filename := fmt.Sprintf("%d%s", time.Now().UnixNano(), ext)
+	// 唯一文件名（雪花 ID，并发上传也不会重名覆盖）
+	filename := fmt.Sprintf("%d%s", utils.GenID(), ext)
 	dst := "./upload/" + filename
 
 	if err := c.SaveUploadedFile(file, dst); err != nil {

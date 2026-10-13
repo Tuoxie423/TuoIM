@@ -6,8 +6,7 @@ const (
 	CodeSuccess = 0
 
 	// 鉴权类错误码（401xx）
-	CodeUnauthorized   = 40100 // 未登录
-	CodeTokenExpired   = 40101 // 登录已过期
-	CodeTokenInvalid   = 40102 // 凭证无效
-	CodeTokenMalformed = 40103 // 凭证格式错误
+	CodeUnauthorized = 40100 // 未登录
+	CodeTokenExpired = 40101 // 登录已过期
+	CodeTokenInvalid = 40102 // 凭证无效
 )

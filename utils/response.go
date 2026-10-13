@@ -1,7 +1,10 @@
 package utils
 
 import (
+	"errors"
 	"net/http"
+
+	"ginchat/logger"
 
 	"github.com/gin-gonic/gin"
 )
@@ -26,6 +29,18 @@ func SuccessWithMsg(c *gin.Context, msg string) {
 // Error 失败响应（根据业务码映射 HTTP 状态码）
 func Error(c *gin.Context, code int, msg string) {
 	c.JSON(httpStatusOf(code), Response{Code: code, Msg: msg})
+}
+
+// Fail 按错误类型响应：业务错误返回 400 + 原始提示；
+// 其他错误（数据库等）记日志，只返回通用提示，避免把 SQL 等内部细节暴露给前端
+func Fail(c *gin.Context, err error) {
+	var biz *BizError
+	if errors.As(err, &biz) {
+		Error(c, 400, biz.Msg)
+		return
+	}
+	logger.Errorf("[API] %s %s 内部错误: %v", c.Request.Method, c.Request.URL.Path, err)
+	Error(c, 500, "服务器内部错误")
 }
 
 // httpStatusOf 根据业务码映射 HTTP 状态码，让日志能按级别区分

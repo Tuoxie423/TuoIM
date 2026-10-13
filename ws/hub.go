@@ -3,6 +3,8 @@ package ws
 import (
 	"sync"
 
+	"ginchat/logger"
+
 	"github.com/gorilla/websocket"
 )
 
@@ -35,8 +37,8 @@ func (h *Hub) Register(c *Client) {
 	h.clients[c.UserID] = append(h.clients[c.UserID], c)
 }
 
-// Unregister 注销连接
-func (h *Hub) Unregister(c *Client) {
+// Unregister 注销连接，返回该用户剩余的连接数
+func (h *Hub) Unregister(c *Client) int {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
@@ -47,21 +49,35 @@ func (h *Hub) Unregister(c *Client) {
 			break
 		}
 	}
-	if len(h.clients[c.UserID]) == 0 {
+	remain := len(h.clients[c.UserID])
+	if remain == 0 {
 		delete(h.clients, c.UserID)
 	}
+	return remain
 }
 
-// Push 推送给某用户的所有连接（非阻塞，连接已关闭则跳过）
-func (h *Hub) Push(userID int64, data []byte) {
+// Push 推送给某用户在本机的所有连接，返回成功投递的连接数（0 表示该用户没有可用连接，调用方应存离线）
+// 非阻塞：某个连接写缓冲已满（客户端读得太慢）就直接踢掉，不让一个慢连接拖住整个分发器
+func (h *Hub) Push(userID int64, data []byte) int {
+	// 在锁内复制一份连接列表：Unregister 会原地挪动底层数组，解锁后直接遍历原切片会有数据竞争
 	h.mu.RLock()
-	list := h.clients[userID]
+	list := append([]*Client(nil), h.clients[userID]...)
 	h.mu.RUnlock()
 
+	sent := 0
 	for _, c := range list {
 		select {
-		case c.Send <- data:
 		case <-c.Done: // 连接已关闭，跳过
+			continue
+		default:
+		}
+		select {
+		case c.Send <- data:
+			sent++
+		default:
+			logger.Warnf("[WS] 写缓冲已满，踢掉慢连接: userID=%d", userID)
+			c.Conn.Close() // readPump 随即读出错，走正常的注销清理流程
 		}
 	}
+	return sent
 }

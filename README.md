@@ -48,15 +48,15 @@
 ### 整体数据流
 
 ```
-HTTP 请求（/chat/send）── 校验好友/群成员 ──> msgCh ── 立即返回，请求不等待落库
+HTTP 请求（/chat/send）── 校验好友/群成员 ── 生成雪花 ID ──> msgCh ── 立即返回，请求不等待落库
                                                     │
                          ┌──────────────────────────┼──────────────────────────┐
                          ▼                          ▼                          ▼
                    🚀 dispatcher             💾 persister               🔁 retrier
                    分发器（推送）             落库器（攒批）             重试器（死信）
                          │                          │                          │
-              在线 → WebSocket 推          攒 100 条/100ms       每 5s 拉死信队列重试
-              离线 → Redis 离线队列         CreateInBatches 批量写   成功 → LREM 移除
+            有连接 → WebSocket 推          攒 100 条/100ms       每 5s 拉死信队列重试
+            无连接 → Redis 离线队列         CreateInBatches 批量写   成功 → LREM 移除
 ```
 
 三个 goroutine 各司其职、互不阻塞，形成一条 **「生产者-消费者」** 流水线。
@@ -69,12 +69,18 @@ HTTP 请求（/chat/send）── 校验好友/群成员 ──> msgCh ── �
 msgCh     = make(chan messageTask, 1024)   // 消息主管道
 persistCh = make(chan models.Message, 1024) // 落库管道
 wg.Add(3)
-go dispatcher()  // 分发：在线推 WS / 离线存 Redis，再丢进落库管道
+go dispatcher()  // 分发：有连接推 WS / 无连接存 Redis，再丢进落库管道
 go persister()   // 落库：攒批批量写 MySQL
 go retrier()     // 重试：定时重放死信队列
 ```
 
 **效果**：请求主链路只剩「校验 + 入管道」两个快操作，落库延迟与请求延迟解耦。
+
+**消息 ID 入队前生成**：异步落库意味着推送时数据库还没分配自增 ID，所以改用**雪花算法**在入队前生成 ID：
+
+- HTTP 返回、WebSocket 推送、离线补推、数据库里是**同一个 ID**，客户端可以据此去重；
+- 雪花 ID 按时间递增，游标分页 `id < cursor` 照常成立；
+- 超出 JS 安全整数范围（2^53），JSON 里以**字符串**传输（`"id":"2109..."`）。
 
 ### ② 攒批落库（降低 DB 压力）
 
@@ -104,12 +110,16 @@ msgCh <- task   // 阻塞：满了就等，保证消息一条不丢
 
 ### ④ 死信队列（可靠保障）
 
-落库失败的消息**不丢弃**，进 Redis 死信队列，由 `retrier` 定时重试：
+落库失败的消息**不丢弃**，进 Redis 死信队列，由 `retrier` 定时分批重试：
 
 ```
 落库失败 → RPUSH fail_msg → retrier 每 5s LRANGE 拉取 → 逐条重试
                              成功 → LREM 删除 / 失败 → 留着下次再试
+                             连续失败 10 次 / 数据损坏 → 移入 fail_msg:dead 人工处理
 ```
+
+- **幂等**：消息 ID 入队前已生成，重试撞上主键冲突说明之前已落库成功，直接视为成功，不会写出重复消息。
+- **区分宕机与毒消息**：数据库 Ping 不通时整轮跳过、不计重试次数，只有数据库正常但单条反复失败才判为毒消息。
 
 **效果**：即使 MySQL 短暂抖动，消息也只是「延迟送达」，不会永久丢失。
 
@@ -119,16 +129,18 @@ msgCh <- task   // 阻塞：满了就等，保证消息一条不丢
 
 | 用途 | Key | 类型 | 说明 |
 |---|---|---|---|
-| 在线状态 | `online:{uid}` | string | 高频查询，TTL 4h，避免打 DB |
+| 在线状态 | `online:{uid}` | string | 好友列表展示在线状态；TTL = 心跳超时，每收到一次心跳续期 |
 | 好友关系 | `friend:{uid}` | set | 发消息校验好友，`SIsMember` O(1) 查 |
-| 离线消息 | `offline:{uid}` | list | 不在线暂存，上线 `LRANGE` + `DEL` 补推 |
-| 死信队列 | `fail_msg` | list | 落库失败的消息，定时重试 |
+| 离线消息 | `offline:{uid}` | list | 不在线暂存，上线 `LRANGE` + `DEL`（MULTI 原子执行）补推 |
+| 死信队列 | `fail_msg` / `fail_msg:dead` | list | 落库失败的消息定时重试；多次失败移入 dead 队列 |
 
 好友校验采用 **cache-aside** 模式：先查 Redis，miss 则回查 MySQL 并回填缓存，Redis 重启后能自愈。
 
+> 推送时**不看** Redis 在线状态，而是以本机 Hub 里的实际连接为准：推到了就算在线，一个连接都没推到才存离线队列。这样断线重连、多端登录、进程重启残留的在线 key 都不会导致消息漏推。
+
 ### ⑥ WebSocket 高并发（goroutine 天然优势）
 
-每个连接**读写分离两个 goroutine**，用「写缓冲 channel + 互斥锁」避免并发写冲突：
+每个连接**读写分离两个 goroutine**，用「写缓冲 channel」避免并发写冲突，Hub 的连接表用读写锁保护：
 
 ```go
 type Client struct {
@@ -144,8 +156,9 @@ type Hub struct {
 
 - **读写分离**：`readPump` 独占读 / `writePump` 只写，单连接无并发写竞争。
 - **多端在线**：Hub 用 `map[uid][]*Client` 管理，Push 时遍历该用户所有连接。
-- **非阻塞推送**：`select { case c.Send <- data: case <-c.Done: }`，连接已死就跳过，不拖累其他连接。
-- **应用层心跳**：读超时 60s，收到任何消息（含心跳）即续命，超时判死并清理 Hub / 在线状态。
+- **非阻塞推送**：`select { case c.Send <- data: default: 踢掉连接 }`，写缓冲满（客户端读得太慢）直接断开，一个慢连接拖不住整个分发器；`writePump` 每次写都带 10s 写超时。
+- **多端/重连不误判离线**：连接断开时只有该用户在本机已没有任何连接，才删除在线状态。
+- **应用层心跳**：读超时默认 60s（`timeout.heartbeatTimeout`），收到任何消息（含心跳）即续命并刷新在线状态 TTL，超时判死并清理 Hub / 在线状态；单条消息上限 4KB。
 
 ### ⑦ 游标分页
 
@@ -224,7 +237,8 @@ out: bufio.NewWriter(w)          // 缓冲写，攒批刷盘
 ├── api/                # HTTP 处理器（handler 层）
 ├── service/            # 业务逻辑层（含消息队列：dispatcher/persister/retrier）
 ├── models/             # 数据模型（GORM）
-├── middleware/         # 中间件：JWT / CORS / 异步日志
+├── middleware/         # 中间件：JWT / CORS
+├── logger/             # 全局异步日志（业务日志 + gin 请求日志）
 ├── cache/              # Redis 缓存封装（在线/好友/离线/死信）
 ├── ws/                 # WebSocket（Hub / Client / 读写分离）
 ├── utils/              # 工具：JWT / bcrypt / 响应 / 错误码
@@ -249,12 +263,12 @@ api（HTTP 处理器） → service（业务逻辑） → models（数据模型�
 
 | 表 | 作用 | 关键设计 |
 |---|---|---|
-| `user_basic` | 用户 | 手机号登录，密码 bcrypt |
+| `user_basic` | 用户 | 手机号登录（唯一索引），密码 bcrypt |
 | `room` | 会话（单聊/群聊统一抽象） | `type` 1 群聊 2 单聊 |
 | `room_friend` | 单聊会话 | `room_key` 唯一索引（`uid1_uid2` 排序拼接）防重复建房 |
 | `room_group` | 群聊详情 | 群名、群头像 |
-| `group_member` | 群成员 | 角色：1 群主 / 2 管理员 / 3 成员 |
-| `message` | 消息 | `room_id` 索引 + 自增 id 支撑游标分页 |
+| `group_member` | 群成员 | 角色：1 群主 / 2 管理员 / 3 成员；`(group_id, uid)` 唯一索引，退群/踢人物理删除 |
+| `message` | 消息 | `room_id` 索引 + 雪花 id（入队前生成）支撑游标分页 |
 | `user_friend` | 好友关系 | **双向存储** A↔B 两条记录，联合唯一索引防重复 |
 | `user_apply` | 好友申请 | 状态机 + 已读未读标记 |
 
@@ -263,7 +277,7 @@ api（HTTP 处理器） → service（业务逻辑） → models（数据模型�
 - 🏠 **Room 抽象**：单聊、群聊统一成「会话」，消息只认 `room_id`，读写逻辑复用。
 - ⏳ **懒建房间**：第一次聊天才建 room，加好友不建。
 - 🔗 **好友双向存储**：A↔B 建两条记录 + 联合唯一索引，防重复也方便查「我的好友」。
-- 🧯 **错误分层**：业务错误直接返回；缓存错误降级记日志不影响主流程；落库错误进死信队列重试。
+- 🧯 **错误分层**：业务错误（`BizError`）返回 400 + 原始提示；数据库等内部错误记日志、只返回「服务器内部错误」，不泄露 SQL 细节；缓存错误降级记日志不影响主流程；落库错误进死信队列重试。
 - 🔐 **登录防枚举**：用户不存在与密码错误统一提示，避免手机号枚举。
 
 ---
@@ -332,7 +346,7 @@ api（HTTP 处理器） → service（业务逻辑） → models（数据模型�
 ws://localhost:8081/ws?token=<JWT>
 ```
 
-WebSocket 无法携带 Header，token 通过 URL query 传递；应用层心跳：客户端定期发消息（如 `{"type":"heartbeat"}`），60s 无消息则判死下线。
+WebSocket 无法携带 Header，token 通过 URL query 传递；应用层心跳：客户端定期发消息（如 `{"type":"heartbeat"}`），超过 `timeout.heartbeatTimeout`（默认 60s）无消息则判死下线。鉴权失败返回 HTTP 401。
 
 ---
 

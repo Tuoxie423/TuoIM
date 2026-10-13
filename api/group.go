@@ -52,7 +52,7 @@ func CreateGroup(c *gin.Context) {
 	}
 	roomID, err := groupService.CreateGroup(uid, req.Name, req.MemberUIDs)
 	if err != nil {
-		utils.Error(c, 400, err.Error())
+		utils.Fail(c, err)
 		return
 	}
 	utils.Success(c, gin.H{"room_id": roomID})
@@ -80,7 +80,7 @@ func SendGroupMsg(c *gin.Context) {
 	}
 	msg, err := groupService.SendGroupMsg(uid, req.RoomID, req.Content, req.Type)
 	if err != nil {
-		utils.Error(c, 400, err.Error())
+		utils.Fail(c, err)
 		return
 	}
 	utils.Success(c, msg)
@@ -107,7 +107,7 @@ func AddGroupMember(c *gin.Context) {
 		return
 	}
 	if err := groupService.AddMember(uid, req.RoomID, req.TargetUID); err != nil {
-		utils.Error(c, 400, err.Error())
+		utils.Fail(c, err)
 		return
 	}
 	utils.SuccessWithMsg(c, "已添加")
@@ -134,7 +134,7 @@ func RemoveGroupMember(c *gin.Context) {
 		return
 	}
 	if err := groupService.RemoveMember(uid, req.RoomID, req.TargetUID); err != nil {
-		utils.Error(c, 400, err.Error())
+		utils.Fail(c, err)
 		return
 	}
 	utils.SuccessWithMsg(c, "已移除")
@@ -161,7 +161,7 @@ func QuitGroup(c *gin.Context) {
 		return
 	}
 	if err := groupService.QuitGroup(uid, req.RoomID); err != nil {
-		utils.Error(c, 400, err.Error())
+		utils.Fail(c, err)
 		return
 	}
 	utils.SuccessWithMsg(c, "已退群")
@@ -176,14 +176,19 @@ func QuitGroup(c *gin.Context) {
 // @Success      200 {object} utils.Response
 // @Router       /group/members [get]
 func GetGroupMemberList(c *gin.Context) {
+	uid, ok := getCurrentUID(c)
+	if !ok {
+		utils.Error(c, utils.CodeUnauthorized, "未登录")
+		return
+	}
 	roomID, _ := strconv.ParseInt(c.Query("room_id"), 10, 64)
 	if roomID == 0 {
 		utils.Error(c, 400, "room_id 不能为空")
 		return
 	}
-	list, err := groupService.GetGroupMemberList(roomID)
+	list, err := groupService.GetGroupMemberList(uid, roomID)
 	if err != nil {
-		utils.Error(c, 500, err.Error())
+		utils.Fail(c, err)
 		return
 	}
 	utils.Success(c, list)
@@ -204,7 +209,7 @@ func GetMyGroups(c *gin.Context) {
 	}
 	list, err := groupService.GetMyGroups(uid)
 	if err != nil {
-		utils.Error(c, 500, err.Error())
+		utils.Fail(c, err)
 		return
 	}
 	utils.Success(c, list)
@@ -238,7 +243,7 @@ func UpdateGroup(c *gin.Context) {
 		return
 	}
 	if err := groupService.UpdateGroup(uid, req.RoomID, req.Name, req.Avatar); err != nil {
-		utils.Error(c, 400, err.Error())
+		utils.Fail(c, err)
 		return
 	}
 	utils.SuccessWithMsg(c, "群信息已更新")

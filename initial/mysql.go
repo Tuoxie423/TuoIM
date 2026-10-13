@@ -15,8 +15,18 @@ func InitMySQL() {
 		config.Global.MySQL.Password,
 		config.Global.MySQL.Host,
 		config.Global.MySQL.Port)
-	serverDB, _ := gorm.Open(mysql.Open(serverDSN))
-	serverDB.Exec("CREATE DATABASE IF NOT EXISTS `ginchat` DEFAULT CHARACTER SET utf8mb4")
+	// 先连到 MySQL 实例（不指定库）建库，建完即关闭这个临时连接
+	serverDB, err := gorm.Open(mysql.Open(serverDSN))
+	if err != nil {
+		log.Fatal("Faild to connent Mysql:", err)
+	}
+	if err := serverDB.Exec(fmt.Sprintf("CREATE DATABASE IF NOT EXISTS `%s` DEFAULT CHARACTER SET utf8mb4",
+		config.Global.MySQL.Name)).Error; err != nil {
+		log.Fatal("Failed to create database:", err)
+	}
+	if sqlDB, err := serverDB.DB(); err == nil {
+		sqlDB.Close()
+	}
 
 	dsn := fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local",
 		config.Global.MySQL.User,
@@ -28,6 +38,16 @@ func InitMySQL() {
 	if err != nil {
 		log.Fatal("Faild to connent Mysql:", err)
 	}
+
+	// 连接池上限：防止高并发时打爆数据库
+	sqlDB, err := db.DB()
+	if err != nil {
+		log.Fatal("Failed to get sql.DB:", err)
+	}
+	if config.Global.MySQL.MaxCon > 0 {
+		sqlDB.SetMaxOpenConns(config.Global.MySQL.MaxCon)
+	}
+
 	if err := db.AutoMigrate(
 		&models.UserBasic{},
 		&models.Room{},

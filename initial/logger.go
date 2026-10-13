@@ -7,13 +7,10 @@ import (
 	"path/filepath"
 
 	"ginchat/config"
-	"ginchat/middleware"
+	"ginchat/logger"
 )
 
-// Logger 全局异步日志器单例
-var Logger *middleware.AsyncLogger
-
-// InitLogger 按 config.Log 配置初始化异步日志器
+// InitLogger 按 config.Log 配置初始化全局异步日志器
 func InitLogger() {
 	var w io.Writer
 	switch config.Global.Log.Output {
@@ -35,5 +32,5 @@ func InitLogger() {
 		w = os.Stdout
 	}
 
-	Logger = middleware.NewAsyncLogger(w, 1024, config.Global.Log.FormatJson)
+	logger.Init(w, 1024, config.Global.Log.FormatJson)
 }

@@ -15,10 +15,8 @@ type JWT struct {
 }
 
 var (
-	TokenExpired     error = errors.New("token expired")
-	TokenNotValidYet error = errors.New("not a active token yet")
-	TokenMalformed   error = errors.New("that's not even a token") // JWT格式不正确
-	TokenInvalid     error = errors.New("couldn't handle this token")
+	TokenExpired error = errors.New("token expired")
+	TokenInvalid error = errors.New("couldn't handle this token")
 )
 
 func NewJWT() *JWT {
@@ -53,18 +51,12 @@ func (j *JWT) parseToken(tokenString string, secret []byte) (*Claims, error) {
 	claims := &Claims{}
 	token, err := jwt.ParseWithClaims(tokenString, claims, func(t *jwt.Token) (any, error) {
 		return secret, nil
-	})
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()})) // 只接受 HS256，防止算法替换攻击
 	if err != nil {
-		switch {
-		case errors.Is(err, jwt.ErrTokenExpired):
+		if errors.Is(err, jwt.ErrTokenExpired) {
 			return nil, TokenExpired
-		case errors.Is(err, jwt.ErrTokenNotValidYet):
-			return nil, TokenNotValidYet
-		case errors.Is(err, jwt.ErrTokenMalformed):
-			return nil, TokenMalformed
-		default:
-			return nil, TokenInvalid
 		}
+		return nil, TokenInvalid
 	}
 	if !token.Valid {
 		return nil, TokenInvalid

@@ -54,7 +54,7 @@ func SearchUser(c *gin.Context) {
 	}
 	user, err := friendService.SearchUser(phone)
 	if err != nil {
-		utils.Error(c, 400, err.Error())
+		utils.Fail(c, err)
 		return
 	}
 	utils.Success(c, user)
@@ -81,7 +81,7 @@ func ApplyFriend(c *gin.Context) {
 		return
 	}
 	if err := friendService.ApplyFriend(uid, req.ToUserID, req.Msg); err != nil {
-		utils.Error(c, 400, err.Error())
+		utils.Fail(c, err)
 		return
 	}
 	utils.SuccessWithMsg(c, "好友申请已发送")
@@ -108,7 +108,7 @@ func AgreeFriend(c *gin.Context) {
 		return
 	}
 	if err := friendService.AgreeFriend(uid, req.ApplyUID); err != nil {
-		utils.Error(c, 400, err.Error())
+		utils.Fail(c, err)
 		return
 	}
 	utils.Success(c, nil)
@@ -135,7 +135,7 @@ func RejectFriend(c *gin.Context) {
 		return
 	}
 	if err := friendService.RejectFriend(uid, req.ApplyUID); err != nil {
-		utils.Error(c, 400, err.Error())
+		utils.Fail(c, err)
 		return
 	}
 	utils.Success(c, nil)
@@ -156,7 +156,7 @@ func GetApplyList(c *gin.Context) {
 	}
 	list, err := friendService.GetApplyList(uid)
 	if err != nil {
-		utils.Error(c, 500, err.Error())
+		utils.Fail(c, err)
 		return
 	}
 	utils.Success(c, list)
@@ -177,7 +177,7 @@ func GetFriendList(c *gin.Context) {
 	}
 	list, err := friendService.GetFriendList(uid)
 	if err != nil {
-		utils.Error(c, 500, err.Error())
+		utils.Fail(c, err)
 		return
 	}
 	utils.Success(c, list)
@@ -198,7 +198,7 @@ func UnreadApplyNum(c *gin.Context) {
 	}
 	num, err := friendService.UnreadApplyNum(uid)
 	if err != nil {
-		utils.Error(c, 500, err.Error())
+		utils.Fail(c, err)
 		return
 	}
 	utils.Success(c, num)
@@ -225,7 +225,7 @@ func DeleteFriend(c *gin.Context) {
 		return
 	}
 	if err := friendService.DeleteFriend(uid, req.FriendUID); err != nil {
-		utils.Error(c, 400, err.Error())
+		utils.Fail(c, err)
 		return
 	}
 	utils.Success(c, nil)

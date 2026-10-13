@@ -1,7 +1,9 @@
 package initial
 
 import (
+	"context"
 	"ginchat/config"
+	"log"
 
 	"github.com/go-redis/redis/v8"
 )
@@ -14,4 +16,7 @@ func InitRedis() {
 		PoolSize:     config.Global.Redis.PoolSize,
 		MinIdleConns: config.Global.Redis.MinIdleConn,
 	})
+	if _, err := config.Global.Red.Ping(context.Background()).Result(); err != nil {
+		log.Fatal("Failed to connect Redis:", err)
+	}
 }

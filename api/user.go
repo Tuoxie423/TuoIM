@@ -1,6 +1,8 @@
 package api
 
 import (
+	"errors"
+
 	"github.com/gin-gonic/gin"
 
 	"ginchat/service"
@@ -39,7 +41,7 @@ func Register(c *gin.Context) {
 	}
 	user, err := userService.Register(req.Name, req.Password, req.Phone)
 	if err != nil {
-		utils.Error(c, 400, err.Error())
+		utils.Fail(c, err)
 		return
 	}
 	utils.Success(c, user)
@@ -62,14 +64,19 @@ func Login(c *gin.Context) {
 	}
 	user, err := userService.Login(req.Phone, req.Password)
 	if err != nil {
-		utils.Error(c, utils.CodeUnauthorized, err.Error())
+		var biz *utils.BizError
+		if errors.As(err, &biz) { // 账号或密码错误、账号禁用 → 401
+			utils.Error(c, utils.CodeUnauthorized, biz.Msg)
+			return
+		}
+		utils.Fail(c, err)
 		return
 	}
 	j := utils.NewJWT()
 	claims := utils.CreateAccessClaims(int64(user.ID)) // user.ID 是 uint，要转 int64
 	token, err := j.CreateAccessToken(claims)
 	if err != nil {
-		utils.Error(c, 500, err.Error())
+		utils.Fail(c, err)
 		return
 	}
 	utils.Success(c, gin.H{"token": token, "user": user})
@@ -99,7 +106,7 @@ func GetUserInfo(c *gin.Context) {
 	// 用 claims 里的 userID 查完整用户信息
 	user, err := userService.GetUserByID(userClaims.UserID)
 	if err != nil {
-		utils.Error(c, 500, err.Error())
+		utils.Fail(c, err)
 		return
 	}
 	utils.Success(c, user)
@@ -133,7 +140,7 @@ func UpdateUserInfo(c *gin.Context) {
 		return
 	}
 	if err := userService.UpdateUser(uid, req.Name, req.Avatar, req.Sex); err != nil {
-		utils.Error(c, 400, err.Error())
+		utils.Fail(c, err)
 		return
 	}
 	utils.SuccessWithMsg(c, "资料已更新")

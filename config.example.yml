@@ -10,23 +10,21 @@ mysql:
 redis:
   addr: "127.0.0.1:6379"
   password: ""
-  DB: 0
+  db: 0
   poolSize: 30
   minIdleConn: 30
 
 timeout:
-  DelayHeartbeat: 3      # 延迟心跳时间 单位秒
-  HeartbeatHz: 30        # 每隔多少秒心跳
-  HeartbeatMaxTime: 30000 # 最大心跳时间，超过就下线
-  RedisOnlineTime: 4     # 缓存的在线用户时长 单位H
+  heartbeatTimeout: 60   # 心跳超时（秒）：超过这么久没收到客户端任何消息就判定掉线；客户端心跳间隔要小于它
 
 port:
   server: ":8080"
+  webSocket: ":8081"
 
 log:
   output: "both"        # stdout(终端) / file(文件) / both
   file: "./log/app.log"
-  format_json: True
+  format_json: true
 
 jwt:
   accessSecret: "your_access_secret"

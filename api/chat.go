@@ -42,7 +42,7 @@ func SendMessage(c *gin.Context) {
 
 	msg, err := messageService.SendMsg(uid, req.ToUserID, req.Content, req.Type)
 	if err != nil {
-		utils.Error(c, 500, err.Error())
+		utils.Fail(c, err)
 		return
 	}
 	utils.Success(c, msg)
@@ -74,7 +74,7 @@ func GetHistory(c *gin.Context) {
 
 	list, hasMore, err := messageService.GetHistory(uid, roomID, cursor, limit)
 	if err != nil {
-		utils.Error(c, 500, err.Error())
+		utils.Fail(c, err)
 		return
 	}
 	utils.Success(c, gin.H{"list": list, "has_more": hasMore})
@@ -105,9 +105,9 @@ func GetOrCreateRoom(c *gin.Context) {
 		utils.Error(c, 400, "参数错误: "+err.Error())
 		return
 	}
-	roomID, err := messageService.GetOrCreateFriendRoom(uid, req.ToUserID)
+	roomID, err := messageService.GetOrCreateRoom(uid, req.ToUserID)
 	if err != nil {
-		utils.Error(c, 500, err.Error())
+		utils.Fail(c, err)
 		return
 	}
 	utils.Success(c, gin.H{"room_id": roomID})
