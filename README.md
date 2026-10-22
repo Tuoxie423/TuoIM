@@ -179,7 +179,7 @@ ch: make(chan logEntry, 1024)   // 缓冲 channel
 out: bufio.NewWriter(w)          // 缓冲写，攒批刷盘
 ```
 
-- **非阻塞投递**：channel 满时 `select default` **丢弃并计数**，日志丢了可以，请求慢了不行。
+- **非阻塞投递**：channel 满时 `select default` **丢弃**，日志丢了可以，请求慢了不行。
 - **定时刷盘**：每 3s 强制 `Flush`，低流量时日志不会一直堆在内存缓冲。
 - **结构化 JSON**：字段顺序稳定（用 struct 而非 map），便于日志系统索引。
 
@@ -202,7 +202,7 @@ out: bufio.NewWriter(w)          // 缓冲写，攒批刷盘
 | 消息不能丢怎么办？ | 背压 + 死信队列重试 |
 | MySQL 扛不住高频读怎么办？ | Redis 缓存分层，读走缓存 |
 | 长连接怎么写才不冲突？ | 读写分离 goroutine + 写缓冲 channel |
-| 日志拖慢请求怎么办？ | 异步旁路日志，可丢弃可计数 |
+| 日志拖慢请求怎么办？ | 异步旁路日志，可丢弃 |
 
 > ⚠️ 适用边界：单体方案适合**中小规模**场景（单实例、单库）。当用户量/消息量达到需要**水平扩容**量级时，`msgCh` 进程内 channel 会成为单点，届时需引入真正的 MQ（Kafka/RabbitMQ）并把攒批落库拆成独立消费服务——这也是本项目刻意保留的「演进留白」。
 
@@ -232,7 +232,7 @@ out: bufio.NewWriter(w)          // 缓冲写，攒批刷盘
 ├── config.yml          # 配置（含密钥，已被 .gitignore 忽略）
 ├── config.example.yml  # 配置样例
 ├── config/             # 配置结构 + Viper 加载
-├── initial/            # 初始化：MySQL / Redis / 日志
+├── initial/            # 初始化：MySQL / Redis / 雪花ID / 日志
 ├── router/             # 路由注册
 ├── api/                # HTTP 处理器（handler 层）
 ├── service/            # 业务逻辑层（含消息队列：dispatcher/persister/retrier）
@@ -241,7 +241,7 @@ out: bufio.NewWriter(w)          // 缓冲写，攒批刷盘
 ├── logger/             # 全局异步日志（业务日志 + gin 请求日志）
 ├── cache/              # Redis 缓存封装（在线/好友/离线/死信）
 ├── ws/                 # WebSocket（Hub / Client / 读写分离）
-├── utils/              # 工具：JWT / bcrypt / 响应 / 错误码
+├── utils/              # 工具：JWT / bcrypt / 响应 / 错误码 / 雪花ID
 ├── docs/               # Swagger 文档
 └── upload/             # 上传的图片（静态托管）
 ```
@@ -399,10 +399,10 @@ swag init -g main.go
 本地开发时（前端代码目录）：
 
 ```bash
-cd web && python serve.py   # no-cache 静态服务器
+cd web && node serve.js    # no-cache 静态服务器（端口 8000）
 ```
 
-前端默认连接 `localhost:8080`（API）和 `localhost:8081`（WebSocket），部署时修改 `app.js` 顶部的地址。
+浏览器访问 `http://localhost:8000`；前端会自动连接 `localhost:8080`（API）和 `localhost:8081`（WebSocket），连接地址在 `app.js` 顶部按当前域名自动推断，本机无需改动。
 
 ---
 
