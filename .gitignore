@@ -42,3 +42,6 @@ desktop.ini
 # ==== 其他 ====
 /.claude/
 /upload/
+
+# ===== 课程资料（本地维护，不入库）=====
+/course/

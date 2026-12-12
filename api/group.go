@@ -30,15 +30,6 @@ type MemberReq struct {
 	TargetUID int64 `json:"target_uid"`
 }
 
-// CreateGroup godoc
-// @Summary      创建群聊
-// @Tags         群聊
-// @Accept       json
-// @Produce      json
-// @Param        Authorization header string true "Bearer token"
-// @Param        body body CreateGroupReq true "建群参数"
-// @Success      200 {object} utils.Response
-// @Router       /group/create [post]
 func CreateGroup(c *gin.Context) {
 	uid, ok := getCurrentUID(c)
 	if !ok {
@@ -58,15 +49,6 @@ func CreateGroup(c *gin.Context) {
 	utils.Success(c, gin.H{"room_id": roomID})
 }
 
-// SendGroupMsg godoc
-// @Summary      发送群消息
-// @Tags         群聊
-// @Accept       json
-// @Produce      json
-// @Param        Authorization header string true "Bearer token"
-// @Param        body body SendGroupMsgReq true "群消息参数"
-// @Success      200 {object} utils.Response
-// @Router       /group/send [post]
 func SendGroupMsg(c *gin.Context) {
 	uid, ok := getCurrentUID(c)
 	if !ok {
@@ -86,15 +68,6 @@ func SendGroupMsg(c *gin.Context) {
 	utils.Success(c, msg)
 }
 
-// AddGroupMember godoc
-// @Summary      添加群成员
-// @Tags         群聊
-// @Accept       json
-// @Produce      json
-// @Param        Authorization header string true "Bearer token"
-// @Param        body body MemberReq true "成员参数"
-// @Success      200 {object} utils.Response
-// @Router       /group/add [post]
 func AddGroupMember(c *gin.Context) {
 	uid, ok := getCurrentUID(c)
 	if !ok {
@@ -113,15 +86,6 @@ func AddGroupMember(c *gin.Context) {
 	utils.SuccessWithMsg(c, "已添加")
 }
 
-// RemoveGroupMember godoc
-// @Summary      移除群成员
-// @Tags         群聊
-// @Accept       json
-// @Produce      json
-// @Param        Authorization header string true "Bearer token"
-// @Param        body body MemberReq true "成员参数"
-// @Success      200 {object} utils.Response
-// @Router       /group/remove [post]
 func RemoveGroupMember(c *gin.Context) {
 	uid, ok := getCurrentUID(c)
 	if !ok {
@@ -140,15 +104,6 @@ func RemoveGroupMember(c *gin.Context) {
 	utils.SuccessWithMsg(c, "已移除")
 }
 
-// QuitGroup godoc
-// @Summary      退出群聊
-// @Tags         群聊
-// @Accept       json
-// @Produce      json
-// @Param        Authorization header string true "Bearer token"
-// @Param        body body MemberReq true "群会话 room_id"
-// @Success      200 {object} utils.Response
-// @Router       /group/quit [post]
 func QuitGroup(c *gin.Context) {
 	uid, ok := getCurrentUID(c)
 	if !ok {
@@ -167,14 +122,6 @@ func QuitGroup(c *gin.Context) {
 	utils.SuccessWithMsg(c, "已退群")
 }
 
-// GetGroupMemberList godoc
-// @Summary      群成员列表
-// @Tags         群聊
-// @Produce      json
-// @Param        Authorization header string true "Bearer token"
-// @Param        room_id query integer true "群会话 id"
-// @Success      200 {object} utils.Response
-// @Router       /group/members [get]
 func GetGroupMemberList(c *gin.Context) {
 	uid, ok := getCurrentUID(c)
 	if !ok {
@@ -194,13 +141,6 @@ func GetGroupMemberList(c *gin.Context) {
 	utils.Success(c, list)
 }
 
-// GetMyGroups godoc
-// @Summary      我的群列表
-// @Tags         群聊
-// @Produce      json
-// @Param        Authorization header string true "Bearer token"
-// @Success      200 {object} utils.Response
-// @Router       /group/list [get]
 func GetMyGroups(c *gin.Context) {
 	uid, ok := getCurrentUID(c)
 	if !ok {
@@ -222,15 +162,6 @@ type UpdateGroupReq struct {
 	Avatar string `json:"avatar"`
 }
 
-// UpdateGroup godoc
-// @Summary      更新群信息
-// @Tags         群聊
-// @Accept       json
-// @Produce      json
-// @Param        Authorization header string true "Bearer token"
-// @Param        body body UpdateGroupReq true "群信息"
-// @Success      200 {object} utils.Response
-// @Router       /group/update [post]
 func UpdateGroup(c *gin.Context) {
 	uid, ok := getCurrentUID(c)
 	if !ok {

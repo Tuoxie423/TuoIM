@@ -2,8 +2,6 @@ package router
 
 import (
 	"github.com/gin-gonic/gin"
-	swaggerfiles "github.com/swaggo/files"
-	ginSwagger "github.com/swaggo/gin-swagger"
 
 	"ginchat/api"
 	"ginchat/logger"
@@ -23,9 +21,6 @@ func Router() *gin.Engine {
 	// 公开接口
 	publicGroup := r.Group("/api")
 	{
-		// swagger 文档
-		publicGroup.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerfiles.Handler))
-
 		// 首页
 		publicGroup.GET("/index", api.Index)
 

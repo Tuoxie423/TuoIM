@@ -219,7 +219,6 @@ out: bufio.NewWriter(w)          // 缓冲写，攒批刷盘
 | 鉴权 | [golang-jwt/v5](https://github.com/golang-jwt/jwt) | 无状态 JWT 鉴权 |
 | 密码加密 | bcrypt | 不可逆哈希存储 |
 | 配置 | [Viper](https://github.com/spf13/viper) | YAML 配置加载 |
-| 文档 | [Swagger](https://github.com/swaggo/swag) | 接口文档自动生成 |
 | 文件存储 | 本地磁盘 | 图片存 `upload/`，静态托管 |
 
 ---
@@ -242,7 +241,6 @@ out: bufio.NewWriter(w)          // 缓冲写，攒批刷盘
 ├── cache/              # Redis 缓存封装（在线/好友/离线/死信）
 ├── ws/                 # WebSocket（Hub / Client / 读写分离）
 ├── utils/              # 工具：JWT / bcrypt / 响应 / 错误码 / 雪花ID
-├── docs/               # Swagger 文档
 └── upload/             # 上传的图片（静态托管）
 ```
 
@@ -291,7 +289,6 @@ api（HTTP 处理器） → service（业务逻辑） → models（数据模型�
 | POST | `/api/register` | 用户注册 |
 | POST | `/api/login` | 用户登录（返回 token） |
 | GET | `/api/index` | 首页 |
-| GET | `/api/swagger/*any` | Swagger 文档 |
 
 ### 用户（需 JWT）
 
@@ -378,12 +375,13 @@ go run main.go
 | HTTP API | 8080 | Gin 服务 |
 | WebSocket | 8081 | 独立端口，物理隔离 |
 
-### 4. Swagger 文档
+### 4. 验证服务
 
 ```bash
-swag init -g main.go
-# 访问 http://localhost:8080/api/swagger/index.html
+curl -i http://localhost:8080/api/index
 ```
+
+默认端口下，请求成功会返回 HTTP 200，响应中的 `data.message` 为 `welcome!`。
 
 ---
 

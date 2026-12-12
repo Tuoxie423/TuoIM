@@ -24,15 +24,6 @@ type LoginRequest struct {
 	Password string `json:"password"`
 }
 
-// Register godoc
-// @Summary      用户注册
-// @Description  通过手机号注册新用户
-// @Tags         用户
-// @Accept       json
-// @Produce      json
-// @Param        body body RegisterRequest true "注册参数"
-// @Success      200 {object} utils.Response
-// @Router       /register [post]
 func Register(c *gin.Context) {
 	var req RegisterRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -47,15 +38,6 @@ func Register(c *gin.Context) {
 	utils.Success(c, user)
 }
 
-// Login godoc
-// @Summary      用户登录
-// @Description  手机号 + 密码登录
-// @Tags         用户
-// @Accept       json
-// @Produce      json
-// @Param        body body LoginRequest true "登录参数"
-// @Success      200 {object} utils.Response
-// @Router       /login [post]
 func Login(c *gin.Context) {
 	var req LoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -82,14 +64,6 @@ func Login(c *gin.Context) {
 	utils.Success(c, gin.H{"token": token, "user": user})
 }
 
-// GetUserInfo godoc
-// @Summary      获取当前登录用户信息
-// @Description  通过 token 解析出 userID 并返回用户信息
-// @Tags         用户
-// @Produce      json
-// @Param        Authorization header string true "Bearer token"
-// @Success      200 {object} utils.Response
-// @Router       /users/info [get]
 func GetUserInfo(c *gin.Context) {
 	// 从 context 取出中间件存的 claims
 	claimsAny, ok := c.Get("claims")
@@ -119,15 +93,6 @@ type UpdateUserReq struct {
 	Sex    int32  `json:"sex"`
 }
 
-// UpdateUserInfo godoc
-// @Summary      更新用户资料
-// @Tags         用户
-// @Accept       json
-// @Produce      json
-// @Param        Authorization header string true "Bearer token"
-// @Param        body body UpdateUserReq true "更新参数"
-// @Success      200 {object} utils.Response
-// @Router       /users/info [put]
 func UpdateUserInfo(c *gin.Context) {
 	uid, ok := getCurrentUID(c)
 	if !ok {

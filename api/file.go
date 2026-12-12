@@ -32,15 +32,6 @@ var allowedImageMime = map[string]bool{
 	"image/webp": true,
 }
 
-// Upload godoc
-// @Summary      上传图片
-// @Tags         文件
-// @Accept       multipart/form-data
-// @Produce      json
-// @Param        Authorization header string true "Bearer token"
-// @Param        file formData file true "图片文件"
-// @Success      200 {object} utils.Response
-// @Router       /file/upload [post]
 func Upload(c *gin.Context) {
 	// 限制请求体大小（多留 1MB 给 multipart 表单头），超限直接读失败，防止大文件写满磁盘
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxUploadSize+1<<20)

@@ -16,15 +16,7 @@ import (
 	"ginchat/router"
 	"ginchat/service"
 	"ginchat/ws"
-
-	_ "ginchat/docs" // swagger 文档注册
 )
-
-// @title           TuoIM API
-// @version         1.0
-// @description     即时通讯服务接口文档
-// @host            localhost:8080
-// @BasePath        /api
 
 func main() {
 	config.LoadConfig()

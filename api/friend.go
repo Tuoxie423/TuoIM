@@ -38,14 +38,6 @@ type DeleteFriendReq struct {
 	FriendUID int64 `json:"friend_uid"` // 要删除的好友 uid
 }
 
-// SearchUser godoc
-// @Summary      搜索用户
-// @Tags         好友
-// @Produce      json
-// @Param        Authorization header string true "Bearer token"
-// @Param        phone query string true "手机号"
-// @Success      200 {object} utils.Response
-// @Router       /users/search [get]
 func SearchUser(c *gin.Context) {
 	phone := c.Query("phone")
 	if phone == "" {
@@ -60,15 +52,6 @@ func SearchUser(c *gin.Context) {
 	utils.Success(c, user)
 }
 
-// ApplyFriend godoc
-// @Summary      发起好友申请
-// @Tags         好友
-// @Accept       json
-// @Produce      json
-// @Param        Authorization header string true "Bearer token"
-// @Param        body body ApplyFriendReq true "申请参数"
-// @Success      200 {object} utils.Response
-// @Router       /friend/apply [post]
 func ApplyFriend(c *gin.Context) {
 	uid, ok := getCurrentUID(c)
 	if !ok {
@@ -87,15 +70,6 @@ func ApplyFriend(c *gin.Context) {
 	utils.SuccessWithMsg(c, "好友申请已发送")
 }
 
-// AgreeFriend godoc
-// @Summary      同意好友申请
-// @Tags         好友
-// @Accept       json
-// @Produce      json
-// @Param        Authorization header string true "Bearer token"
-// @Param        body body AgreeReq true "申请人 uid"
-// @Success      200 {object} utils.Response
-// @Router       /friend/agree [post]
 func AgreeFriend(c *gin.Context) {
 	uid, ok := getCurrentUID(c)
 	if !ok {
@@ -114,15 +88,6 @@ func AgreeFriend(c *gin.Context) {
 	utils.Success(c, nil)
 }
 
-// RejectFriend godoc
-// @Summary      拒绝好友申请
-// @Tags         好友
-// @Accept       json
-// @Produce      json
-// @Param        Authorization header string true "Bearer token"
-// @Param        body body AgreeReq true "申请人 uid"
-// @Success      200 {object} utils.Response
-// @Router       /friend/reject [post]
 func RejectFriend(c *gin.Context) {
 	uid, ok := getCurrentUID(c)
 	if !ok {
@@ -141,13 +106,6 @@ func RejectFriend(c *gin.Context) {
 	utils.Success(c, nil)
 }
 
-// GetApplyList godoc
-// @Summary      好友申请列表
-// @Tags         好友
-// @Produce      json
-// @Param        Authorization header string true "Bearer token"
-// @Success      200 {object} utils.Response
-// @Router       /friend/applyList [get]
 func GetApplyList(c *gin.Context) {
 	uid, ok := getCurrentUID(c)
 	if !ok {
@@ -162,13 +120,6 @@ func GetApplyList(c *gin.Context) {
 	utils.Success(c, list)
 }
 
-// GetFriendList godoc
-// @Summary      好友列表
-// @Tags         好友
-// @Produce      json
-// @Param        Authorization header string true "Bearer token"
-// @Success      200 {object} utils.Response
-// @Router       /friend/list [get]
 func GetFriendList(c *gin.Context) {
 	uid, ok := getCurrentUID(c)
 	if !ok {
@@ -183,13 +134,6 @@ func GetFriendList(c *gin.Context) {
 	utils.Success(c, list)
 }
 
-// UnreadApplyNum godoc
-// @Summary      未读申请数
-// @Tags         好友
-// @Produce      json
-// @Param        Authorization header string true "Bearer token"
-// @Success      200 {object} utils.Response
-// @Router       /friend/unreadNum [get]
 func UnreadApplyNum(c *gin.Context) {
 	uid, ok := getCurrentUID(c)
 	if !ok {
@@ -204,15 +148,6 @@ func UnreadApplyNum(c *gin.Context) {
 	utils.Success(c, num)
 }
 
-// DeleteFriend godoc
-// @Summary      删除好友
-// @Tags         好友
-// @Accept       json
-// @Produce      json
-// @Param        Authorization header string true "Bearer token"
-// @Param        body body DeleteFriendReq true "好友 uid"
-// @Success      200 {object} utils.Response
-// @Router       /friend/delete [delete]
 func DeleteFriend(c *gin.Context) {
 	uid, ok := getCurrentUID(c)
 	if !ok {

@@ -18,15 +18,6 @@ type MessageReq struct {
 	Type     int    `json:"type"`       // 消息类型 1文本 2图片...
 }
 
-// SendMessage godoc
-// @Summary      发送消息
-// @Tags         消息
-// @Accept       json
-// @Produce      json
-// @Param        Authorization header string true "Bearer token"
-// @Param        body body MessageReq true "消息参数"
-// @Success      200 {object} utils.Response
-// @Router       /chat/send [post]
 func SendMessage(c *gin.Context) {
 	uid, ok := getCurrentUID(c)
 	if !ok {
@@ -48,16 +39,6 @@ func SendMessage(c *gin.Context) {
 	utils.Success(c, msg)
 }
 
-// GetHistory godoc
-// @Summary      消息历史
-// @Tags         消息
-// @Produce      json
-// @Param        Authorization header string true "Bearer token"
-// @Param        room_id query integer true "会话 id"
-// @Param        cursor query integer false "游标（上一页最后一条消息 id）"
-// @Param        limit query integer false "条数，默认20"
-// @Success      200 {object} utils.Response
-// @Router       /chat/history [get]
 func GetHistory(c *gin.Context) {
 	uid, ok := getCurrentUID(c)
 	if !ok {
@@ -85,15 +66,6 @@ type GetOrCreateRoomReq struct {
 	ToUserID int64 `json:"to_user_id"` // 对方用户 id
 }
 
-// GetOrCreateRoom godoc
-// @Summary      获取或创建单聊房间
-// @Tags         消息
-// @Accept       json
-// @Produce      json
-// @Param        Authorization header string true "Bearer token"
-// @Param        body body GetOrCreateRoomReq true "对方用户 id"
-// @Success      200 {object} utils.Response
-// @Router       /room/get_or_create [post]
 func GetOrCreateRoom(c *gin.Context) {
 	uid, ok := getCurrentUID(c)
 	if !ok {
