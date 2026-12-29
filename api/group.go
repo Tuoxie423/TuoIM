@@ -11,20 +11,17 @@ import (
 
 var groupService = new(service.GroupService)
 
-// CreateGroupReq 建群请求
 type CreateGroupReq struct {
 	Name       string  `json:"name"`
-	MemberUIDs []int64 `json:"member_uids"` // 初始成员（可选）
+	MemberUIDs []int64 `json:"member_uids"`
 }
 
-// SendGroupMsgReq 发群消息请求
 type SendGroupMsgReq struct {
 	RoomID  int64  `json:"room_id"`
 	Content string `json:"content"`
 	Type    int    `json:"type"`
 }
 
-// MemberReq 加人/踢人请求
 type MemberReq struct {
 	RoomID    int64 `json:"room_id"`
 	TargetUID int64 `json:"target_uid"`
@@ -155,7 +152,6 @@ func GetMyGroups(c *gin.Context) {
 	utils.Success(c, list)
 }
 
-// UpdateGroupReq 更新群信息请求
 type UpdateGroupReq struct {
 	RoomID int64  `json:"room_id"`
 	Name   string `json:"name"`

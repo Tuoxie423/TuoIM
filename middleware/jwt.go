@@ -8,7 +8,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// JWTAuth 校验请求中的 access token，失败返回未授权错误
 func JWTAuth() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		claims, err := utils.NewJWT().ParseAccessToken(utils.GetAccessToken(c))

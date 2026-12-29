@@ -20,19 +20,16 @@ import (
 
 func main() {
 	config.LoadConfig()
-	initial.InitLogger() // 最先初始化日志，后面任何模块都能安全调用 logger
+	initial.InitLogger()
 	initial.InitMySQL()
 	initial.InitRedis()
 	initial.InitSnowflake()
 
-	// 启动消息队列（异步落库 + 推送）
 	service.StartMessageQueue()
 
-	// 监听退出信号（Ctrl+C / kill），触发优雅关闭
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	// WebSocket 服务（单独端口，与 HTTP 物理隔离）
 	wsMux := http.NewServeMux()
 	wsMux.HandleFunc("/ws", ws.Connect)
 	wsServer := &http.Server{Addr: config.Global.Port.WebSocket, Handler: wsMux}
@@ -42,7 +39,6 @@ func main() {
 		}
 	}()
 
-	// HTTP API 服务
 	apiServer := &http.Server{Addr: config.Global.Port.Server, Handler: router.Router()}
 	go func() {
 		if err := apiServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -52,12 +48,11 @@ func main() {
 
 	logger.Infof("[main] HTTP 监听 %s，WebSocket 监听 %s", config.Global.Port.Server, config.Global.Port.WebSocket)
 
-	// 阻塞等待退出信号
 	<-ctx.Done()
 	logger.Infof("[main] 收到退出信号，开始优雅关闭...")
-	stop() // 停止捕获信号，之后再次 Ctrl+C 可强制退出
+	stop()
 
-	// ① 先停 HTTP / WebSocket：停止接收新请求，等在途请求完成（各自最多 5s）
+	// 先停服务，再处理完队列里的消息，最后关日志。
 	shutdown := func(name string, srv *http.Server) {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -68,10 +63,8 @@ func main() {
 	shutdown("HTTP", apiServer)
 	shutdown("WebSocket", wsServer)
 
-	// ② 再停消息队列：清空管道，刷掉攒批未落库的消息
 	service.StopMessageQueue()
 
-	// ③ 最后：记录退出并关闭日志刷盘
 	logger.Infof("[main] 已退出")
 	logger.Close()
 }

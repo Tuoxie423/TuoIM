@@ -2,7 +2,6 @@ package models
 
 import "gorm.io/gorm"
 
-// UserApply 好友申请表
 type UserApply struct {
 	gorm.Model
 	UID        int64  `gorm:"column:uid;not null;uniqueIndex:idx_uid_target;comment:申请人uid" json:"uid"`

@@ -11,25 +11,21 @@ import (
 func Router() *gin.Engine {
 	r := gin.New()
 	gin.SetMode(gin.ReleaseMode)
-	r.Use(logger.GinMiddleware()) // 使用自定义日志中间件
+	r.Use(logger.GinMiddleware())
 	r.Use(gin.Recovery())
 	r.Use(middleware.CORS())
 
-	// 静态文件：上传的图片（公开访问）
+	// 知道图片地址就能访问，不用登录。
 	r.Static("/upload", "./upload")
 
-	// 公开接口
 	publicGroup := r.Group("/api")
 	{
-		// 首页
 		publicGroup.GET("/index", api.Index)
 
-		// 认证
 		publicGroup.POST("/login", api.Login)
 		publicGroup.POST("/register", api.Register)
 	}
 
-	// 受保护接口（需要 JWT）
 	users := publicGroup.Group("/users")
 	users.Use(middleware.JWTAuth())
 	{
@@ -38,7 +34,6 @@ func Router() *gin.Engine {
 		users.GET("/search", api.SearchUser)
 	}
 
-	// 好友（受保护）
 	friend := publicGroup.Group("/friend")
 	friend.Use(middleware.JWTAuth())
 	{
@@ -51,7 +46,6 @@ func Router() *gin.Engine {
 		friend.GET("/unreadNum", api.UnreadApplyNum)
 	}
 
-	// 消息（受保护）
 	chat := publicGroup.Group("/chat")
 	chat.Use(middleware.JWTAuth())
 	{
@@ -59,14 +53,12 @@ func Router() *gin.Engine {
 		chat.GET("/history", api.GetHistory)
 	}
 
-	// 房间（受保护）
 	room := publicGroup.Group("/room")
 	room.Use(middleware.JWTAuth())
 	{
 		room.POST("/get_or_create", api.GetOrCreateRoom)
 	}
 
-	// 群聊（受保护）
 	group := publicGroup.Group("/group")
 	group.Use(middleware.JWTAuth())
 	{
@@ -80,7 +72,6 @@ func Router() *gin.Engine {
 		group.GET("/list", api.GetMyGroups)
 	}
 
-	// 文件（受保护）
 	file := publicGroup.Group("/file")
 	file.Use(middleware.JWTAuth())
 	{

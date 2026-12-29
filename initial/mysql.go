@@ -15,7 +15,6 @@ func InitMySQL() {
 		config.Global.MySQL.Password,
 		config.Global.MySQL.Host,
 		config.Global.MySQL.Port)
-	// 先连到 MySQL 实例（不指定库）建库，建完即关闭这个临时连接
 	serverDB, err := gorm.Open(mysql.Open(serverDSN))
 	if err != nil {
 		log.Fatal("Faild to connent Mysql:", err)
@@ -39,7 +38,6 @@ func InitMySQL() {
 		log.Fatal("Faild to connent Mysql:", err)
 	}
 
-	// 连接池上限：防止高并发时打爆数据库
 	sqlDB, err := db.DB()
 	if err != nil {
 		log.Fatal("Failed to get sql.DB:", err)

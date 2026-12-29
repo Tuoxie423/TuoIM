@@ -9,7 +9,6 @@ import (
 
 var friendService = new(service.FriendService)
 
-// getCurrentUID 从 context 取当前登录用户 id（JWTAuth 中间件存入的 claims）
 func getCurrentUID(c *gin.Context) (int64, bool) {
 	claimsAny, ok := c.Get("claims")
 	if !ok {
@@ -22,20 +21,17 @@ func getCurrentUID(c *gin.Context) (int64, bool) {
 	return claims.UserID, true
 }
 
-// ApplyFriendReq 发起好友申请请求
 type ApplyFriendReq struct {
 	ToUserID int64  `json:"to_user_id"`
 	Msg      string `json:"msg"`
 }
 
-// AgreeReq 同意/拒绝申请请求
 type AgreeReq struct {
-	ApplyUID int64 `json:"apply_uid"` // 申请人 uid
+	ApplyUID int64 `json:"apply_uid"`
 }
 
-// DeleteFriendReq 删除好友请求
 type DeleteFriendReq struct {
-	FriendUID int64 `json:"friend_uid"` // 要删除的好友 uid
+	FriendUID int64 `json:"friend_uid"`
 }
 
 func SearchUser(c *gin.Context) {

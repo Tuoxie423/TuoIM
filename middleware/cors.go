@@ -2,8 +2,7 @@ package middleware
 
 import "github.com/gin-gonic/gin"
 
-// CORS 跨域中间件
-// TODO: 生产环境把 Allow-Origin 的 * 改成具体域名
+// 上线前把允许访问的来源限制到自己的域名。
 func CORS() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Header("Access-Control-Allow-Origin", "*")

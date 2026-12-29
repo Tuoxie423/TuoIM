@@ -10,12 +10,10 @@ import (
 	"ginchat/logger"
 )
 
-// InitLogger 按 config.Log 配置初始化全局异步日志器
 func InitLogger() {
 	var w io.Writer
 	switch config.Global.Log.Output {
 	case "file", "both":
-		// 先确保日志目录存在（O_CREATE 只建文件不建目录）
 		if err := os.MkdirAll(filepath.Dir(config.Global.Log.File), 0755); err != nil {
 			log.Fatalf("Failed to create log dir: %v", err)
 		}
@@ -24,7 +22,7 @@ func InitLogger() {
 			log.Fatalf("Failed to open log file: %v", err)
 		}
 		if config.Global.Log.Output == "both" {
-			w = io.MultiWriter(os.Stdout, f) // 终端 + 文件都写
+			w = io.MultiWriter(os.Stdout, f)
 		} else {
 			w = f
 		}

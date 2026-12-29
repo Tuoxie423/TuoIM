@@ -11,11 +11,10 @@ import (
 
 var messageService = new(service.MessageService)
 
-// MessageReq 发送消息请求
 type MessageReq struct {
-	ToUserID int64  `json:"to_user_id"` // 接收者用户 id
-	Content  string `json:"content"`    // 消息内容
-	Type     int    `json:"type"`       // 消息类型 1文本 2图片...
+	ToUserID int64  `json:"to_user_id"`
+	Content  string `json:"content"`
+	Type     int    `json:"type"`
 }
 
 func SendMessage(c *gin.Context) {
@@ -61,9 +60,8 @@ func GetHistory(c *gin.Context) {
 	utils.Success(c, gin.H{"list": list, "has_more": hasMore})
 }
 
-// GetOrCreateRoomReq 获取/创建房间请求
 type GetOrCreateRoomReq struct {
-	ToUserID int64 `json:"to_user_id"` // 对方用户 id
+	ToUserID int64 `json:"to_user_id"`
 }
 
 func GetOrCreateRoom(c *gin.Context) {

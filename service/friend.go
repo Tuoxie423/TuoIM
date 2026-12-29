@@ -11,10 +11,8 @@ import (
 	"gorm.io/gorm"
 )
 
-// FriendService 好友业务逻辑
 type FriendService struct{}
 
-// ApplyInfo 好友申请信息（含申请人资料）
 type ApplyInfo struct {
 	ApplyID int64  `json:"apply_id"`
 	UID     int64  `json:"uid"`
@@ -24,23 +22,20 @@ type ApplyInfo struct {
 	Status  int    `json:"status"`
 }
 
-// FriendInfo 好友信息
 type FriendInfo struct {
 	UID    int64  `json:"uid"`
 	Name   string `json:"name"`
 	Avatar string `json:"avatar"`
-	Online bool   `json:"online"` // 是否在线
+	Online bool   `json:"online"`
 }
 
-// SearchUserInfo 搜索结果：只返回公开资料，不暴露对方 IP、设备、手机号等信息
 type SearchUserInfo struct {
-	ID     uint   `json:"ID"` // 字段名与 UserBasic 序列化结果一致，前端按 ID 读取
+	ID     uint   `json:"ID"`
 	Name   string `json:"name"`
 	Avatar string `json:"avatar"`
 	Sex    int32  `json:"sex"`
 }
 
-// SearchUser 按手机号搜索用户
 func (s *FriendService) SearchUser(phone string) (*SearchUserInfo, error) {
 	var user models.UserBasic
 	if err := config.Global.DB.Where("phone = ?", phone).First(&user).Error; err != nil {
@@ -57,13 +52,11 @@ func (s *FriendService) SearchUser(phone string) (*SearchUserInfo, error) {
 	}, nil
 }
 
-// ApplyFriend 发起好友申请
 func (s *FriendService) ApplyFriend(fromUID, toUID int64, msg string) error {
 	if fromUID == toUID {
 		return utils.NewBizError("不能添加自己为好友")
 	}
 
-	// 目标用户是否存在
 	var target models.UserBasic
 	if err := config.Global.DB.First(&target, toUID).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -72,7 +65,6 @@ func (s *FriendService) ApplyFriend(fromUID, toUID int64, msg string) error {
 		return err
 	}
 
-	// 是否已经是好友（双向都未删除才算；对方单向删了我，我可以重新申请）
 	var count int64
 	if err := config.Global.DB.Model(&models.UserFriend{}).
 		Where("(uid = ? AND friend_uid = ? AND is_deleted = ?) OR (uid = ? AND friend_uid = ? AND is_deleted = ?)",
@@ -84,7 +76,7 @@ func (s *FriendService) ApplyFriend(fromUID, toUID int64, msg string) error {
 		return utils.NewBizError("你们已经是好友了")
 	}
 
-	// (uid, target_id) 有唯一索引：以前申请过（被拒、或删好友后重加）就复用原记录，重置为待审批
+	// 给同一个人重新发申请时，沿用上次的记录。
 	var apply models.UserApply
 	err := config.Global.DB.Where("uid = ? AND target_id = ?", fromUID, toUID).First(&apply).Error
 	if err == nil {
@@ -93,23 +85,22 @@ func (s *FriendService) ApplyFriend(fromUID, toUID int64, msg string) error {
 		}
 		return config.Global.DB.Model(&apply).Updates(map[string]any{
 			"msg":         msg,
-			"status":      1, // 待审批
-			"read_status": 1, // 未读
+			"status":      1,
+			"read_status": 1,
 		}).Error
 	}
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return err
 	}
 
-	// 首次申请
 	apply = models.UserApply{
 		UID:      fromUID,
 		TargetID: toUID,
 		Msg:      msg,
-		Status:   1, // 待审批
+		Status:   1,
 	}
 	if err := config.Global.DB.Create(&apply).Error; err != nil {
-		if utils.IsDuplicateKey(err) { // 并发重复提交
+		if utils.IsDuplicateKey(err) {
 			return utils.NewBizError("已发送过申请，请等待对方同意")
 		}
 		return err
@@ -117,9 +108,7 @@ func (s *FriendService) ApplyFriend(fromUID, toUID int64, msg string) error {
 	return nil
 }
 
-// AgreeFriend 同意好友申请
 func (s *FriendService) AgreeFriend(currentUserID, applyUserID int64) error {
-	// 查待审批的申请（申请人 applyUserID → 接收人 currentUserID）
 	var apply models.UserApply
 	err := config.Global.DB.Where("uid = ? AND target_id = ? AND status = ?", applyUserID, currentUserID, 1).
 		First(&apply).Error
@@ -131,7 +120,7 @@ func (s *FriendService) AgreeFriend(currentUserID, applyUserID int64) error {
 	}
 
 	err = config.Global.DB.Transaction(func(tx *gorm.DB) error {
-		// 更新申请状态 → 已同意（带上 status = 1 条件，并发重复同意时只有一个能成功）
+		// 只处理待审批的申请，防止重复通过。
 		result := tx.Model(&models.UserApply{}).Where("id = ? AND status = ?", apply.ID, 1).Update("status", 2)
 		if result.Error != nil {
 			return result.Error
@@ -140,8 +129,7 @@ func (s *FriendService) AgreeFriend(currentUserID, applyUserID int64) error {
 			return utils.NewBizError("好友申请不存在或已处理")
 		}
 
-		// 双向建好友关系（FirstOrCreate + Assign 处理"删过好友重新加"的复活）
-		// Assign 必须用 map：用 struct 时 false 是零值会被 GORM 忽略，is_deleted 改不回来
+		// 用 map 更新，避免 GORM 忽略 false，导致删过的好友加不回来。
 		pairs := [][2]int64{{currentUserID, applyUserID}, {applyUserID, currentUserID}}
 		for _, p := range pairs {
 			if err := tx.Where("uid = ? AND friend_uid = ?", p[0], p[1]).
@@ -155,11 +143,10 @@ func (s *FriendService) AgreeFriend(currentUserID, applyUserID int64) error {
 	if err != nil {
 		return err
 	}
-	cache.AddFriend(currentUserID, applyUserID) // 写好友缓存
+	cache.AddFriend(currentUserID, applyUserID)
 	return nil
 }
 
-// RejectFriend 拒绝好友申请
 func (s *FriendService) RejectFriend(currentUserID, applyUserID int64) error {
 	result := config.Global.DB.Model(&models.UserApply{}).
 		Where("uid = ? AND target_id = ? AND status = ?", applyUserID, currentUserID, 1).
@@ -173,7 +160,7 @@ func (s *FriendService) RejectFriend(currentUserID, applyUserID int64) error {
 	return nil
 }
 
-// DeleteFriend 删除好友（单向删除：只删自己这边）
+// 只从自己的好友列表里删除，对方那边还会保留。
 func (s *FriendService) DeleteFriend(uid, friendUID int64) error {
 	result := config.Global.DB.Model(&models.UserFriend{}).
 		Where("uid = ? AND friend_uid = ? AND is_deleted = ?", uid, friendUID, false).
@@ -184,22 +171,20 @@ func (s *FriendService) DeleteFriend(uid, friendUID int64) error {
 	if result.RowsAffected == 0 {
 		return utils.NewBizError("你们还不是好友")
 	}
-	cache.RemoveFriend(uid, friendUID) // 清缓存
+	cache.RemoveFriend(uid, friendUID)
 	return nil
 }
 
-// GetApplyList 查看好友申请列表（别人发给我的），并标记为已读
 func (s *FriendService) GetApplyList(uid int64) ([]ApplyInfo, error) {
 	var applies []models.UserApply
 	if err := config.Global.DB.Where("target_id = ?", uid).
-		Order("updated_at DESC").Find(&applies).Error; err != nil { // 按更新时间排：重新申请会复用旧记录
+		Order("updated_at DESC").Find(&applies).Error; err != nil {
 		return nil, err
 	}
 	if len(applies) == 0 {
 		return []ApplyInfo{}, nil
 	}
 
-	// 收集申请人 uid，批量查用户信息
 	uids := make([]int64, 0, len(applies))
 	for _, a := range applies {
 		uids = append(uids, a.UID)
@@ -211,7 +196,6 @@ func (s *FriendService) GetApplyList(uid int64) ([]ApplyInfo, error) {
 		userMap[int64(u.ID)] = u
 	}
 
-	// 组合响应
 	result := make([]ApplyInfo, 0, len(applies))
 	for _, a := range applies {
 		info := ApplyInfo{
@@ -227,7 +211,6 @@ func (s *FriendService) GetApplyList(uid int64) ([]ApplyInfo, error) {
 		result = append(result, info)
 	}
 
-	// 标记为已读
 	config.Global.DB.Model(&models.UserApply{}).
 		Where("target_id = ? AND read_status = ?", uid, 1).
 		Update("read_status", 2)
@@ -235,7 +218,6 @@ func (s *FriendService) GetApplyList(uid int64) ([]ApplyInfo, error) {
 	return result, nil
 }
 
-// GetFriendList 好友列表
 func (s *FriendService) GetFriendList(uid int64) ([]FriendInfo, error) {
 	var friends []models.UserFriend
 	if err := config.Global.DB.Where("uid = ? AND is_deleted = ?", uid, false).
@@ -269,7 +251,6 @@ func (s *FriendService) GetFriendList(uid int64) ([]FriendInfo, error) {
 	return result, nil
 }
 
-// UnreadApplyNum 未读申请数
 func (s *FriendService) UnreadApplyNum(uid int64) (int64, error) {
 	var count int64
 	if err := config.Global.DB.Model(&models.UserApply{}).

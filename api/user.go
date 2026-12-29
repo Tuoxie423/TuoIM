@@ -11,14 +11,12 @@ import (
 
 var userService = new(service.UserService)
 
-// RegisterRequest 注册请求参数
 type RegisterRequest struct {
 	Name     string `json:"name"`
 	Password string `json:"password"`
 	Phone    string `json:"phone"`
 }
 
-// LoginRequest 登录请求参数
 type LoginRequest struct {
 	Phone    string `json:"phone"`
 	Password string `json:"password"`
@@ -47,7 +45,7 @@ func Login(c *gin.Context) {
 	user, err := userService.Login(req.Phone, req.Password)
 	if err != nil {
 		var biz *utils.BizError
-		if errors.As(err, &biz) { // 账号或密码错误、账号禁用 → 401
+		if errors.As(err, &biz) {
 			utils.Error(c, utils.CodeUnauthorized, biz.Msg)
 			return
 		}
@@ -55,7 +53,7 @@ func Login(c *gin.Context) {
 		return
 	}
 	j := utils.NewJWT()
-	claims := utils.CreateAccessClaims(int64(user.ID)) // user.ID 是 uint，要转 int64
+	claims := utils.CreateAccessClaims(int64(user.ID))
 	token, err := j.CreateAccessToken(claims)
 	if err != nil {
 		utils.Fail(c, err)
@@ -65,7 +63,6 @@ func Login(c *gin.Context) {
 }
 
 func GetUserInfo(c *gin.Context) {
-	// 从 context 取出中间件存的 claims
 	claimsAny, ok := c.Get("claims")
 	if !ok {
 		utils.Error(c, utils.CodeUnauthorized, "未登录")
@@ -77,7 +74,6 @@ func GetUserInfo(c *gin.Context) {
 		return
 	}
 
-	// 用 claims 里的 userID 查完整用户信息
 	user, err := userService.GetUserByID(userClaims.UserID)
 	if err != nil {
 		utils.Fail(c, err)
@@ -86,7 +82,6 @@ func GetUserInfo(c *gin.Context) {
 	utils.Success(c, user)
 }
 
-// UpdateUserReq 更新用户资料请求
 type UpdateUserReq struct {
 	Name   string `json:"name"`
 	Avatar string `json:"avatar"`

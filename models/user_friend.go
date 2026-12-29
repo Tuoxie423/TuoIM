@@ -2,7 +2,6 @@ package models
 
 import "gorm.io/gorm"
 
-// UserFriend 好友关系表（双向存储：A↔B 建两条记录）
 type UserFriend struct {
 	gorm.Model
 	UID       int64 `gorm:"column:uid;not null;uniqueIndex:idx_uid_friend;comment:用户id" json:"uid"`

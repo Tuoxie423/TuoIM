@@ -2,7 +2,6 @@ package models
 
 import "gorm.io/gorm"
 
-// RoomFriend 单聊会话表
 type RoomFriend struct {
 	gorm.Model
 	RoomID  int64  `gorm:"column:room_id;not null;comment:房间id" json:"room_id"`

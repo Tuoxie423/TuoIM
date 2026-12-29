@@ -6,12 +6,10 @@ import (
 	"gorm.io/gorm"
 )
 
-// Message 消息表
-// ID 由雪花算法在入队前生成（不依赖数据库自增），推送、接口返回、落库三处的 ID 一致
 type Message struct {
-	// 序列化为字符串：雪花 ID 超出 JS Number 的安全整数范围（2^53），按数字传会丢精度
+	// 消息 ID 太长，传给前端时用字符串，免得丢精度。
 	ID         uint64         `gorm:"primaryKey" json:"id,string"`
-	CreatedAt  time.Time      `json:"CreatedAt"` // 字段名沿用 gorm.Model 的序列化结果，前端按 CreatedAt 读取
+	CreatedAt  time.Time      `json:"CreatedAt"`
 	UpdatedAt  time.Time      `json:"-"`
 	DeletedAt  gorm.DeletedAt `gorm:"index" json:"-"`
 	RoomID     int64          `gorm:"column:room_id;not null;index:idx_room_id;comment:会话id" json:"room_id"`
